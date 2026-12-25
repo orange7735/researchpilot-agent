@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ResearchPilot · Multi-Agent 深度调研控制台</title>
+  <style>
+    :root {
+      --bg: #0b1120; --panel: #111827; --card: #1e293b; --border: #334155;
+      --text: #e2e8f0; --muted: #94a3b8; --blue: #38bdf8; --green: #22c55e;
+      --amber: #f59e0b; --red: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; }
+    header { display: flex; align-items: center; justify-content: space-between; padding: 12px 20px; border-bottom: 1px solid var(--border); background: var(--panel); }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 17px; }
+    .tag { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: #1e293b; color: var(--blue); border: 1px solid #334155; font-weight: 500; }
+    .container { max-width: 1240px; width: 100%; margin: 0 auto; padding: 16px 20px; display: grid; grid-template-columns: 360px 1fr; gap: 16px; flex: 1; }
+    @media (max-width: 960px) { .container { grid-template-columns: 1fr; } }
+    .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+    .stages { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 4px; }
+    .stage { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 12px; text-align: center; color: var(--muted); }
+    .stage.active { border-color: var(--blue); color: var(--blue); font-weight: 600; background: rgba(56, 189, 248, 0.1); }
+    .stage.done { border-color: var(--green); color: #4ade80; background: rgba(34, 197, 94, 0.1); }
+    form.search-box { display: flex; gap: 8px; }
+    input, button { font-size: 13px; border-radius: 8px; border: 1px solid var(--border); }
+    input { flex: 1; background: #0f172a; color: var(--text); padding: 9px 12px; }
+    button { background: var(--card); color: var(--text); padding: 8px 14px; cursor: pointer; }
+    button.primary { background: #0284c7; border-color: #0284c7; color: #fff; font-weight: 600; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip { font-size: 12px; padding: 4px 10px; border-radius: 16px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; font-size: 12px; }
+    .report-box { background: #0f172a; border: 1px solid var(--border); border-radius: 10px; padding: 16px 20px; line-height: 1.7; font-size: 14px; overflow-y: auto; max-height: 68vh; }
+    .report-box h1, .report-box h2, .report-box h3 { color: #f8fafc; margin: 14px 0 6px 0; }
+    .report-box h1 { font-size: 19px; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
+    .report-box h2 { font-size: 16px; color: var(--blue); }
+    .report-box table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 12px; }
+    .report-box th, .report-box td { border: 1px solid var(--border); padding: 6px 8px; text-align: left; }
+    .report-box th { background: var(--panel); color: var(--blue); }
+    .report-box code { background: var(--panel); padding: 1px 5px; border-radius: 4px; color: #7dd3fc; font-family: Consolas, monospace; font-size: 12px; }
+    .report-box a { color: var(--blue); }
+    .metrics-bar { display: flex; flex-wrap: wrap; gap: 8px; }
+    .metric-pill { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 5px 10px; font-size: 12px; }
+    .dl-bar { display: flex; gap: 8px; align-items: center; }
+    a.btn-link { text-decoration: none; background: #16a34a; color: #fff; padding: 6px 12px; border-radius: 8px; font-size: 12px; font-weight: 600; }
+    a.btn-link.secondary { background: #0284c7; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span>ResearchPilot</span>
+      <span class="tag">Async Multi-Agent</span>
+      <span class="tag">Multi-Source Web</span>
+      <span class="tag">URL Verifier</span>
+      <span class="tag">Critic Reflection</span>
+    </div>
+    <div style="font-size:12px;color:var(--muted);">Planner → 并发 Researcher → Writer → Critic</div>
+  </header>
+
+  <div class="container">
+    <aside class="panel">
+      <div style="font-weight:700;font-size:14px;">多智能体流水线状态</div>
+      <div id="statusBanner" class="card" style="color:var(--blue);">等待输入调研课题...</div>
+      <div id="planBox" class="card"><b>1. Planner 子问题拆解</b><div style="color:var(--muted);margin-top:4px;">暂无</div></div>
+      <div id="researchBox" class="card"><b>2. Researcher 并发调研</b><div style="color:var(--muted);margin-top:4px;">暂无</div></div>
+      <div id="criticBox" class="card"><b>3. Critic 审稿反思</b><div style="color:var(--muted);margin-top:4px;">暂无</div></div>
+      <div id="historyBox" class="card"><b>历史报告</b><div id="historyList" style="color:var(--muted);margin-top:4px;">加载中...</div></div>
+    </aside>
+
+    <main class="panel">
+      <div class="stages">
+        <div id="st-planner" class="stage">1. Planner 拆题</div>
+        <div id="st-researcher" class="stage">2. 并发联网</div>
+        <div id="st-writer" class="stage">3. 撰写核验</div>
+        <div id="st-critic" class="stage">4. Critic 审稿</div>
+        <div id="st-done" class="stage">5. 终稿交付</div>
+      </div>
+
+      <div class="chips">
+        <button class="chip" onclick="pickTopic('LangGraph vs CrewAI vs AutoGen multi-agent framework')">LangGraph vs CrewAI vs AutoGen</button>
+        <button class="chip" onclick="pickTopic('RAG hybrid search BM25 RRF evaluation')">RAG 混合检索与评测</button>
+        <button class="chip" onclick="pickTopic('Model Context Protocol MCP server architecture')">MCP 协议架构实践</button>
+      </div>
+
+      <form class="search-box" onsubmit="startResearch(event)">
+        <input id="topicInput" placeholder="输入调研主题，例如：LangGraph vs CrewAI multi-agent framework" />
+        <button id="runBtn" class="primary" type="submit">开始深度调研</button>
+      </form>
+
+      <div id="metricsBar" class="metrics-bar" style="display:none;"></div>
+      <div id="dlBar" class="dl-bar" style="display:none;"></div>
+      <div id="reportBox" class="report-box">输入一个调研主题后，左侧会实时显示多智能体并发拆解、联网抓取和审稿打分过程，终稿会呈现在这里。</div>
+    </main>
+  </div>
+
+  <script>
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+    function renderMd(md) {
+      const lines = String(md ?? "").replace(/\r\n/g, "\n").split("\n");
+      let html = "", inList = false, inTable = false, isHead = false;
+      const inline = (s) => esc(s)
+        .replace(/\[([^\]]+)\]\((https?:\/\/[^\)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
+        .replace(/`([^`]+)`/g, "<code>$1</code>")
+        .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+      for (const raw of lines) {
+        const line = raw.trim();
+        if (line.startsWith("```")) continue;
+        if (line.startsWith("|") && line.endsWith("|")) {
+          if (inList) { html += "</ul>"; inList = false; }
+          const cells = line.slice(1, -1).split("|").map(c => c.trim());
+          if (cells.every(c => /^:?-{2,}:?$/.test(c))) { isHead = false; continue; }
+          if (!inTable) { html += "<table>"; inTable = true; isHead = true; }
+          const tag = isHead ? "th" : "td";
+          html += "<tr>" + cells.map(c => `<${tag}>${inline(c)}</${tag}>`).join("") + "</tr>";
+          isHead = false;
+          continue;
+        }
+        if (inTable) { html += "</table>"; inTable = false; }
+        if (/^([-*]|\d+\.)\s+/.test(line)) {
+          if (!inList) { html += "<ul>"; inList = true; }
+          html += `<li>${inline(line.replace(/^([-*]|\d+\.)\s+/, ""))}</li>`;
+          continue;
+        }
+        if (inList) { html += "</ul>"; inList = false; }
+        if (!line) continue;
+        if (line === "---") { html += "<hr />"; continue; }
+        const hm = line.match(/^(#{1,4})\s+(.+)$/);
+        if (hm) html += `<h${hm[1].length}>${inline(hm[2])}</h${hm[1].length}>`;
+        else html += `<p>${inline(line)}</p>`;
+      }
+      if (inList) html += "</ul>";
+      if (inTable) html += "</table>";
+      return html;
+    }
+
+    function pickTopic(t) { document.getElementById("topicInput").value = t; }
+
+    function setStage(activeId) {
+      const order = ["planner", "researcher", "writer", "critic", "done"];
+      const idx = order.indexOf(activeId);
+      order.forEach((id, i) => {
+        const el = document.getElementById("st-" + id);
+        el.className = "stage" + (i < idx ? " done" : i === idx ? " active" : "");
+      });
+    }
+
+    async function loadHistory() {
+      const res = await fetch("/api/reports");
+      const data = await res.json();
+      const box = document.getElementById("historyList");
+      box.innerHTML = data.reports.slice(0, 6).map(r =>
+        `<div style="margin-top:4px;"><a href="/api/reports/${encodeURIComponent(r.md_filename)}" style="color:var(--blue);">${esc(r.md_filename)}</a>${r.pdf_filename ? ` · <a href="/api/reports/${encodeURIComponent(r.pdf_filename)}" style="color:#4ade80;">PDF</a>` : ""}</div>`
+      ).join("") || "暂无历史报告";
+    }
+
+    async function startResearch(e) {
+      e.preventDefault();
+      const topic = document.getElementById("topicInput").value.trim();
+      if (!topic) return;
+      const runBtn = document.getElementById("runBtn");
+      runBtn.disabled = true;
+      document.getElementById("metricsBar").style.display = "none";
+      document.getElementById("dlBar").style.display = "none";
+      document.getElementById("reportBox").innerHTML = "正在运行多智能体调研流水线，请稍候...";
+      document.getElementById("criticBox").innerHTML = "<b>3. Critic 审稿反思</b><div style='color:var(--muted);margin-top:4px;'>等待初稿...</div>";
+
+      try {
+        const res = await fetch("/api/research/stream", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ topic, max_questions: 4, enable_critic: true }),
+        });
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder("utf-8");
+        let buf = "";
+
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buf += decoder.decode(value, { stream: true });
+          const parts = buf.split("\n\n");
+          buf = parts.pop();
+
+          for (const chunk of parts) {
+            let ev = "message", raw = "";
+            for (const line of chunk.split("\n")) {
+              if (line.startsWith("event:")) ev = line.slice(6).trim();
+              if (line.startsWith("data:")) raw += line.slice(5).trim();
+            }
+            if (!raw) continue;
+            const data = JSON.parse(raw);
+
+            if (ev === "status") {
+              setStage(data.stage);
+              document.getElementById("statusBanner").textContent = data.message;
+            } else if (ev === "planner_done") {
+              document.getElementById("planBox").innerHTML = `<b>1. Planner 子问题 (${data.sub_questions.length})</b>` +
+                data.sub_questions.map(q => `<div style="margin-top:4px;color:#cbd5e1;">[${esc(q.id)}] ${esc(q.question)}</div>`).join("");
+            } else if (ev === "researcher_done") {
+              document.getElementById("researchBox").innerHTML = `<b>2. Researcher 并发调研 (第 ${data.round} 轮 · ${data.wall_ms}ms)</b>` +
+                data.findings.map(f => `<div style="margin-top:4px;color:#cbd5e1;">${esc(f.id)}: 来源 ${f.sources_count} 篇 (${f.elapsed_ms}ms)</div>`).join("");
+            } else if (ev === "critic_done") {
+              document.getElementById("criticBox").innerHTML = `<b>3. Critic 审稿结果</b><div style="margin-top:4px;color:${data.passed ? '#4ade80' : '#fbbf24'};">评分: ${data.score}/10 (${data.passed ? '通过' : '打回补查'})</div><div style="color:var(--muted);margin-top:4px;">${esc(data.feedback)}</div>`;
+            } else if (ev === "done") {
+              setStage("done");
+              document.getElementById("statusBanner").textContent = "调研完成！";
+              document.getElementById("reportBox").innerHTML = renderMd(data.report_markdown);
+              const m = data.metrics;
+              const mb = document.getElementById("metricsBar");
+              mb.style.display = "flex";
+              mb.innerHTML = `
+                <span class="metric-pill">并发耗时: <b>${m.research_wall_ms}ms</b> (提速 <b>${m.speedup}x</b>)</span>
+                <span class="metric-pill">已核验链接: <b>${m.verified_urls}</b></span>
+                <span class="metric-pill">拦截伪造链接: <b>${m.removed_fake_urls}</b></span>
+                <span class="metric-pill">Critic 评分: <b>${m.critic_scores.join(" → ") || "-"}/10</b></span>
+                <span class="metric-pill">Tokens: <b>${m.total_tokens}</b></span>`;
+              const dl = document.getElementById("dlBar");
+              dl.style.display = "flex";
+              dl.innerHTML = `<a class="btn-link secondary" href="/api/reports/${encodeURIComponent(data.md_filename)}">下载 Markdown</a>` +
+                (data.pdf_filename ? `<a class="btn-link" href="/api/reports/${encodeURIComponent(data.pdf_filename)}">下载 A4 PDF 报告</a>` : "");
+              await loadHistory();
+            } else if (ev === "error") {
+              document.getElementById("statusBanner").style.color = "var(--red)";
+              document.getElementById("statusBanner").textContent = "出错: " + data.message;
+              document.getElementById("reportBox").innerHTML = `<div style="color:#fca5a5;"><b>执行中断：</b>${esc(data.message)}</div>`;
+            }
+          }
+        }
+      } finally {
+        runBtn.disabled = false;
+      }
+    }
+
+    loadHistory();
+  </script>
+</body>
+</html>
